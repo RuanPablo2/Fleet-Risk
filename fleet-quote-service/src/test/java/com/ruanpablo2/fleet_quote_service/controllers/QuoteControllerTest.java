@@ -6,6 +6,8 @@ import com.ruanpablo2.fleet_common.dtos.QuoteVehicleRequest;
 import com.ruanpablo2.fleet_common.dtos.VehicleCoverageRequest;
 import com.ruanpablo2.fleet_common.enums.CoverageType;
 import com.ruanpablo2.fleet_quote_service.entities.Quote;
+import com.ruanpablo2.fleet_common.exceptions.UnauthorizedAccessException;
+import com.ruanpablo2.fleet_quote_service.services.BrokerMessageService;
 import com.ruanpablo2.fleet_quote_service.services.QuoteService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -35,6 +38,9 @@ class QuoteControllerTest {
 
     @MockitoBean
     private QuoteService quoteService;
+
+    @MockitoBean
+    private BrokerMessageService brokerMessageService;
 
     @Test
     void createQuote_ShouldReturn200_WhenRequestIsValid() throws Exception {
@@ -78,5 +84,14 @@ class QuoteControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1L))
                 .andExpect(jsonPath("$.customerName").value("Viação Estrela"));
+    }
+
+    @Test
+    void getQuote_ShouldReturn403_WhenQuoteBelongsToAnotherBroker() throws Exception {
+        when(quoteService.getQuoteById(1L, "intruso@example.com"))
+                .thenThrow(new UnauthorizedAccessException("Access denied", "QUOTE_403"));
+
+        mockMvc.perform(get("/api/v1/quotes/1").header("X-Broker-Email", "intruso@example.com"))
+                .andExpect(status().isForbidden());
     }
 }

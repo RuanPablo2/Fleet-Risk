@@ -59,7 +59,7 @@ O ecossistema é dividido em contextos delimitados (Domain-Driven Design), isola
 - **Integração Síncrona:** RestClient para chamadas inter-serviços com tratamento de fallbacks.
 - **Cache:** Redis para armazenamento ultrarrápido de respostas da API FIPE.
 - **Documentação:** Springdoc OpenAPI (Swagger UI) centralizado via agregador no Gateway.
-- **Segurança:** Tenant Isolation (Corretores só acessam suas próprias apólices) garantido via injeção segura de cabeçalhos (X-Broker-Name, X-Broker-Cnpj) diretamente pelo Gateway.
+- **Segurança:** Tenant Isolation (Corretores só acessam suas próprias apólices) garantido pelo e-mail único do corretor, extraído do JWT e injetado pelo Gateway no cabeçalho `X-Broker-Email`. Cabeçalhos de identidade enviados pelo cliente são descartados.
 
 ---
 

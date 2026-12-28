@@ -4,6 +4,7 @@ import com.RuanPablo2.fleet_document_service.dtos.QuoteApprovedEventDTO;
 import com.lowagie.text.pdf.BaseFont;
 import com.ruanpablo2.fleet_common.dtos.DocumentGeneratedEventDTO;
 import com.ruanpablo2.fleet_common.exceptions.ResourceNotFoundException;
+import com.ruanpablo2.fleet_common.exceptions.UnauthorizedAccessException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
@@ -27,7 +28,9 @@ public class DocumentService {
     private final TemplateEngine templateEngine;
     private final RabbitTemplate rabbitTemplate;
 
-    private final Map<Long, byte[]> pdfCache = new ConcurrentHashMap<>();
+    private record StoredProposal(String brokerEmail, byte[] content) {}
+
+    private final Map<Long, StoredProposal> pdfCache = new ConcurrentHashMap<>();
 
     public DocumentService(TemplateEngine templateEngine, RabbitTemplate rabbitTemplate) {
         this.templateEngine = templateEngine;
@@ -99,7 +102,7 @@ public class DocumentService {
 
             byte[] pdfBytes = outputStream.toByteArray();
 
-            pdfCache.put(event.quoteId(), pdfBytes);
+            pdfCache.put(event.quoteId(), new StoredProposal(event.brokerEmail(), pdfBytes));
 
             System.out.println("✅ [DOCUMENT] PDF successfully generated and saved in MEMORY.");
 
@@ -119,14 +122,18 @@ public class DocumentService {
         }
     }
 
-    public byte[] getProposalBytes(Long quoteId) {
-        byte[] pdfBytes = pdfCache.get(quoteId);
+    public byte[] getProposalBytes(Long quoteId, String loggedBrokerEmail) {
+        StoredProposal proposal = pdfCache.get(quoteId);
 
-        if (pdfBytes == null) {
+        if (proposal == null) {
             System.err.println("🚨 [DOCUMENT] Download failed: File not found in memory for Quote ID " + quoteId);
             throw new ResourceNotFoundException("Proposal file not found for Quote ID: " + quoteId, "DOC_404");
         }
 
-        return pdfBytes;
+        if (loggedBrokerEmail == null || !loggedBrokerEmail.equals(proposal.brokerEmail())) {
+            throw new UnauthorizedAccessException("Access denied: You do not have permission to download this proposal.", "DOC_403");
+        }
+
+        return proposal.content();
     }
 }

@@ -37,11 +37,10 @@ public class QuoteController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String term,
             @RequestParam(required = false) QuoteStatus status,
-            @RequestHeader("X-Broker-Name") String encodedBrokerName) {
+            @RequestHeader("X-Broker-Email") String brokerEmail) {
 
-        String brokerName = decodeHeader(encodedBrokerName);
         Pageable pageable = PageRequest.of(page, size);
-        Page<QuoteResponse> quotes = quoteService.listQuotes(brokerName, term, status, pageable);
+        Page<QuoteResponse> quotes = quoteService.listQuotes(brokerEmail, term, status, pageable);
         return ResponseEntity.ok(quotes);
     }
 
@@ -59,10 +58,9 @@ public class QuoteController {
     @GetMapping("/{id}")
     public ResponseEntity<Quote> getQuote(
             @PathVariable Long id,
-            @RequestHeader("X-Broker-Name") String encodedBrokerName) {
+            @RequestHeader("X-Broker-Email") String brokerEmail) {
 
-        String brokerName = decodeHeader(encodedBrokerName);
-        Quote quote = quoteService.getQuoteById(id, brokerName);
+        Quote quote = quoteService.getQuoteById(id, brokerEmail);
         return ResponseEntity.ok(quote);
     }
 
@@ -70,11 +68,9 @@ public class QuoteController {
     public ResponseEntity<QuoteResponse> saveDraft(
             @PathVariable Long id,
             @Valid @RequestBody QuoteRequest request,
-            @RequestHeader("X-Broker-Name") String encodedBrokerName,
             @RequestHeader("X-Broker-Email") String brokerEmail) {
 
-        String brokerName = decodeHeader(encodedBrokerName);
-        QuoteResponse response = quoteService.updateQuote(id, request, brokerName, brokerEmail);
+        QuoteResponse response = quoteService.updateQuote(id, request, brokerEmail);
         return ResponseEntity.ok(response);
     }
 
@@ -82,50 +78,44 @@ public class QuoteController {
     public ResponseEntity<Void> calculate(
             @PathVariable Long id,
             @Valid @RequestBody QuoteRequest request,
-            @RequestHeader("X-Broker-Name") String encodedBrokerName,
             @RequestHeader("X-Broker-Email") String brokerEmail) {
 
-        String brokerName = decodeHeader(encodedBrokerName);
-        quoteService.calculateQuote(id, request, brokerName, brokerEmail);
+        quoteService.calculateQuote(id, request, brokerEmail);
         return ResponseEntity.accepted().build();
     }
 
     @PatchMapping("/{id}/approve")
     public ResponseEntity<Void> approveQuote(
             @PathVariable Long id,
-            @RequestHeader("X-Broker-Name") String encodedBrokerName) {
+            @RequestHeader("X-Broker-Email") String brokerEmail) {
 
-        String brokerName = decodeHeader(encodedBrokerName);
-        quoteService.approveQuote(id, brokerName);
+        quoteService.approveQuote(id, brokerEmail);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/resend-document")
     public ResponseEntity<Void> resendDocument(
             @PathVariable Long id,
-            @RequestHeader("X-Broker-Name") String encodedBrokerName) {
+            @RequestHeader("X-Broker-Email") String brokerEmail) {
 
-        String brokerName = decodeHeader(encodedBrokerName);
-        quoteService.resendDocument(id, brokerName);
+        quoteService.resendDocument(id, brokerEmail);
         return ResponseEntity.accepted().build();
     }
 
     @PostMapping("/{id}/broker-message")
     public ResponseEntity<Map<String, String>> generateBrokerMessage(
             @PathVariable Long id,
-            @RequestHeader("X-Broker-Name") String encodedBrokerName) {
+            @RequestHeader("X-Broker-Email") String brokerEmail) {
 
-        String brokerName = decodeHeader(encodedBrokerName);
-        Quote quote = quoteService.getQuoteById(id, brokerName); 
+        Quote quote = quoteService.getQuoteById(id, brokerEmail); 
         String message = brokerMessageService.generateWhatsAppMessage(quote);
         
         return ResponseEntity.ok(Map.of("message", message));
     }
 
     @GetMapping("/kpis")
-    public ResponseEntity<QuoteKpiResponse> getKpis(@RequestHeader("X-Broker-Name") String encodedBrokerName) {
-        String brokerName = decodeHeader(encodedBrokerName);
-        return ResponseEntity.ok(quoteService.getKpis(brokerName));
+    public ResponseEntity<QuoteKpiResponse> getKpis(@RequestHeader("X-Broker-Email") String brokerEmail) {
+        return ResponseEntity.ok(quoteService.getKpis(brokerEmail));
     }
 
     private String decodeHeader(String encodedValue) {

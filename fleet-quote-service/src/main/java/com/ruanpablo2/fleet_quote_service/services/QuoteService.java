@@ -80,12 +80,11 @@ public class QuoteService {
     }
 
     @Transactional
-    public QuoteResponse updateQuote(Long id, QuoteRequest request, String loggedBrokerName, String brokerEmail) {
-        Quote quote = getQuoteById(id, loggedBrokerName);
+    public QuoteResponse updateQuote(Long id, QuoteRequest request, String loggedBrokerEmail) {
+        Quote quote = getQuoteById(id, loggedBrokerEmail);
 
         quote.setCustomerName(request.customerName());
         quote.setCustomerCnpj(request.customerCnpj());
-        quote.setBrokerEmail(brokerEmail);
         quote.setStatus(QuoteStatus.PENDING);
         quote.setTotalPremium(null);
 
@@ -140,8 +139,8 @@ public class QuoteService {
     }
 
     @Transactional
-    public void calculateQuote(Long id, QuoteRequest request, String loggedBrokerName, String brokerEmail) {
-        updateQuote(id, request, loggedBrokerName, brokerEmail);
+    public void calculateQuote(Long id, QuoteRequest request, String loggedBrokerEmail) {
+        updateQuote(id, request, loggedBrokerEmail);
 
         Quote quote = repository.findById(id).orElseThrow();
 
@@ -198,13 +197,13 @@ public class QuoteService {
         messagingTemplate.convertAndSend("/topic/quotes/" + quote.getId(), "CALCULATED");
     }
 
-    public Page<QuoteResponse> listQuotes(String loggedBrokerName, String term, QuoteStatus status, Pageable pageable) {
+    public Page<QuoteResponse> listQuotes(String loggedBrokerEmail, String term, QuoteStatus status, Pageable pageable) {
 
         String searchTerm = (term == null || term.trim().isEmpty()) ? null : "%" + term.toLowerCase() + "%";
 
-        System.out.println("📊 [QUOTE SERVICE] Listing quotes for broker: " + loggedBrokerName + " | Filters -> term: " + term + ", status: " + status);
+        System.out.println("📊 [QUOTE SERVICE] Listing quotes | Filters -> term: " + term + ", status: " + status);
 
-        return repository.findQuotesWithFilters(loggedBrokerName, searchTerm, status, pageable)
+        return repository.findQuotesWithFilters(loggedBrokerEmail, searchTerm, status, pageable)
                 .map(quote -> new QuoteResponse(
                         quote.getId(),
                         quote.getCustomerName(),
@@ -215,11 +214,11 @@ public class QuoteService {
                 ));
     }
 
-    public Quote getQuoteById(Long id, String loggedBrokerName) {
+    public Quote getQuoteById(Long id, String loggedBrokerEmail) {
         Quote quote = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Quote not found with ID: " + id, "QUOTE_404"));
 
-        if (!quote.getBrokerName().equals(loggedBrokerName)) {
+        if (loggedBrokerEmail == null || !loggedBrokerEmail.equals(quote.getBrokerEmail())) {
             throw new UnauthorizedAccessException("Access denied: You do not have permission to view this quote.", "QUOTE_403");
         }
 
@@ -227,8 +226,8 @@ public class QuoteService {
     }
 
     @Transactional
-    public void approveQuote(Long id, String loggedBrokerName) {
-        Quote quote = getQuoteById(id, loggedBrokerName);
+    public void approveQuote(Long id, String loggedBrokerEmail) {
+        Quote quote = getQuoteById(id, loggedBrokerEmail);
 
         if (quote.getStatus() != QuoteStatus.CALCULATED) {
             throw new BusinessRuleException("Cannot approve a quote that is not in CALCULATED status.", "QUOTE_422");
@@ -240,8 +239,8 @@ public class QuoteService {
         publishDocumentEvent(quote);
     }
 
-    public void resendDocument(Long id, String loggedBrokerName) {
-        Quote quote = getQuoteById(id, loggedBrokerName);
+    public void resendDocument(Long id, String loggedBrokerEmail) {
+        Quote quote = getQuoteById(id, loggedBrokerEmail);
 
         if (quote.getStatus() != QuoteStatus.APPROVED) {
             throw new BusinessRuleException("Cannot resend document for a quote that is not APPROVED.", "QUOTE_422");
@@ -317,10 +316,10 @@ public class QuoteService {
         }
     }
 
-    public QuoteKpiResponse getKpis(String loggedBrokerName) {
-        long pending = repository.countByBrokerNameAndStatus(loggedBrokerName, QuoteStatus.PENDING);
-        long calculated = repository.countByBrokerNameAndStatus(loggedBrokerName, QuoteStatus.CALCULATED);
-        long approved = repository.countByBrokerNameAndStatus(loggedBrokerName, QuoteStatus.APPROVED);
+    public QuoteKpiResponse getKpis(String loggedBrokerEmail) {
+        long pending = repository.countByBrokerEmailAndStatus(loggedBrokerEmail, QuoteStatus.PENDING);
+        long calculated = repository.countByBrokerEmailAndStatus(loggedBrokerEmail, QuoteStatus.CALCULATED);
+        long approved = repository.countByBrokerEmailAndStatus(loggedBrokerEmail, QuoteStatus.APPROVED);
         return new QuoteKpiResponse(pending, calculated, approved);
     }
 }

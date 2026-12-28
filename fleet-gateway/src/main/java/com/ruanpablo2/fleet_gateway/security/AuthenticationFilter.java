@@ -14,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Component
 public class AuthenticationFilter extends OncePerRequestFilter {
@@ -29,6 +31,17 @@ public class AuthenticationFilter extends OncePerRequestFilter {
             "/webjars"
     );
 
+    private static final Set<String> SERVICE_API_DOCS = Set.of(
+            "/api/v1/quotes/v3/api-docs",
+            "/api/v1/vehicles/v3/api-docs"
+    );
+
+    private static final Set<String> IDENTITY_HEADERS = Set.of(
+            "x-broker-name",
+            "x-broker-cnpj",
+            "x-broker-email"
+    );
+
     public AuthenticationFilter(JwtUtil jwtUtil) {
         this.jwtUtil = jwtUtil;
     }
@@ -39,10 +52,10 @@ public class AuthenticationFilter extends OncePerRequestFilter {
 
         String uri = request.getRequestURI();
 
-        boolean isPublicRoute = OPEN_ENDPOINTS.stream().anyMatch(uri::startsWith) || uri.contains("/v3/api-docs");
+        boolean isPublicRoute = OPEN_ENDPOINTS.stream().anyMatch(uri::startsWith) || SERVICE_API_DOCS.contains(uri);
 
         if (isPublicRoute) {
-            filterChain.doFilter(request, response);
+            filterChain.doFilter(withoutIdentityHeaders(request), response);
             return;
         }
 
@@ -96,5 +109,30 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         };
 
         filterChain.doFilter(mutatedRequest, response);
+    }
+
+    private static boolean isIdentityHeader(String name) {
+        return name != null && IDENTITY_HEADERS.contains(name.toLowerCase(Locale.ROOT));
+    }
+
+    private static HttpServletRequest withoutIdentityHeaders(HttpServletRequest request) {
+        return new HttpServletRequestWrapper(request) {
+            @Override
+            public String getHeader(String name) {
+                return isIdentityHeader(name) ? null : super.getHeader(name);
+            }
+
+            @Override
+            public Enumeration<String> getHeaders(String name) {
+                return isIdentityHeader(name) ? Collections.emptyEnumeration() : super.getHeaders(name);
+            }
+
+            @Override
+            public Enumeration<String> getHeaderNames() {
+                return Collections.enumeration(Collections.list(super.getHeaderNames()).stream()
+                        .filter(name -> !isIdentityHeader(name))
+                        .toList());
+            }
+        };
     }
 }

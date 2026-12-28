@@ -6,6 +6,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,9 +21,11 @@ public class DocumentController {
     }
 
     @GetMapping("/quotes/{quoteId}/download")
-    public ResponseEntity<byte[]> downloadProposal(@PathVariable Long quoteId) {
+    public ResponseEntity<byte[]> downloadProposal(
+            @PathVariable Long quoteId,
+            @RequestHeader("X-Broker-Email") String brokerEmail) {
 
-        byte[] pdfBytes = documentService.getProposalBytes(quoteId);
+        byte[] pdfBytes = documentService.getProposalBytes(quoteId, brokerEmail);
         String fileName = "Proposta_FleetRisk_" + quoteId + ".pdf";
 
         return ResponseEntity.ok()

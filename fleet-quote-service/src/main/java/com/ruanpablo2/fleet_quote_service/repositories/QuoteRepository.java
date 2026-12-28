@@ -13,16 +13,15 @@ import java.util.List;
 
 @Repository
 public interface QuoteRepository extends JpaRepository<Quote, Long> {
-    Page<Quote> findByBrokerNameOrderByCreatedAtDesc(String brokerName, Pageable pageable);
-    long countByBrokerNameAndStatus(String brokerName, QuoteStatus status);
+    long countByBrokerEmailAndStatus(String brokerEmail, QuoteStatus status);
 
-    @Query("SELECT q FROM Quote q WHERE q.brokerName = :brokerName " +
+    @Query("SELECT q FROM Quote q WHERE q.brokerEmail = :brokerEmail " +
             "AND (:status IS NULL OR q.status = :status) " +
             "AND (:term IS NULL OR LOWER(q.customerName) LIKE :term " +
             "OR q.customerCnpj LIKE :term) " +
             "ORDER BY q.createdAt DESC")
     Page<Quote> findQuotesWithFilters(
-            @Param("brokerName") String brokerName,
+            @Param("brokerEmail") String brokerEmail,
             @Param("term") String term,
             @Param("status") QuoteStatus status,
             Pageable pageable);

@@ -6,6 +6,7 @@ import com.ruanpablo2.fleet_common.dtos.QuoteVehicleRequest;
 import com.ruanpablo2.fleet_common.dtos.VehicleCoverageRequest;
 import com.ruanpablo2.fleet_common.enums.CoverageType;
 import com.ruanpablo2.fleet_common.exceptions.BusinessRuleException;
+import com.ruanpablo2.fleet_common.exceptions.UnauthorizedAccessException;
 import com.ruanpablo2.fleet_quote_service.clients.VehicleClient;
 import com.ruanpablo2.fleet_quote_service.dtos.VehicleFipeResponseDTO;
 import com.ruanpablo2.fleet_quote_service.entities.Quote;
@@ -133,6 +134,7 @@ class QuoteServiceTest {
         existingQuote.setId(quoteId);
         existingQuote.setCustomerName("Viação Estrela");
         existingQuote.setBrokerName(brokerName);
+        existingQuote.setBrokerEmail(brokerEmail);
         existingQuote.setStatus(QuoteStatus.PENDING);
 
         QuoteVehicle existingVehicle = new QuoteVehicle();
@@ -153,7 +155,7 @@ class QuoteServiceTest {
         VehicleFipeResponseDTO mockFipeResponse = new VehicleFipeResponseDTO("Fiat Uno", "R$ 35.500,00");
         when(vehicleClient.getVehicleDetails("001004-9", "2020-1")).thenReturn(mockFipeResponse);
 
-        quoteService.calculateQuote(quoteId, request, brokerName, brokerEmail);
+        quoteService.calculateQuote(quoteId, request, brokerEmail);
 
         verify(rabbitTemplate, times(1)).convertAndSend(
                 eq("fleet.quote.events"),
@@ -172,21 +174,53 @@ class QuoteServiceTest {
     void approveQuote_ShouldThrowException_WhenStatusIsNotCalculated() {
 
         Long quoteId = 1L;
-        String brokerName = "Corretora Top Seguros";
+        String brokerEmail = "corretora@topseguros.com";
 
         Quote pendingQuote = new Quote();
         pendingQuote.setId(quoteId);
-        pendingQuote.setBrokerName(brokerName);
+        pendingQuote.setBrokerEmail(brokerEmail);
         pendingQuote.setStatus(QuoteStatus.PENDING);
 
         when(repository.findById(quoteId)).thenReturn(Optional.of(pendingQuote));
 
         BusinessRuleException exception = assertThrows(BusinessRuleException.class, () -> {
-            quoteService.approveQuote(quoteId, brokerName);
+            quoteService.approveQuote(quoteId, brokerEmail);
         });
 
         assertEquals("Cannot approve a quote that is not in CALCULATED status.", exception.getMessage());
         verify(repository, never()).save(any(Quote.class));
         verify(rabbitTemplate, never()).convertAndSend(anyString(), anyString(), any(Object.class));
+    }
+
+    @Test
+    void quoteOperations_ShouldDenyBrokerWithSameNameButDifferentEmail() {
+        Quote quote = new Quote();
+        quote.setId(1L);
+        quote.setBrokerName("Corretora Top Seguros");
+        quote.setBrokerEmail("corretora@topseguros.com");
+        quote.setStatus(QuoteStatus.CALCULATED);
+
+        when(repository.findById(1L)).thenReturn(Optional.of(quote));
+
+        String intruder = "intruso@example.com";
+
+        assertThrows(UnauthorizedAccessException.class, () -> quoteService.getQuoteById(1L, intruder));
+        assertThrows(UnauthorizedAccessException.class, () -> quoteService.updateQuote(1L, null, intruder));
+        assertThrows(UnauthorizedAccessException.class, () -> quoteService.calculateQuote(1L, null, intruder));
+        assertThrows(UnauthorizedAccessException.class, () -> quoteService.approveQuote(1L, intruder));
+        assertThrows(UnauthorizedAccessException.class, () -> quoteService.resendDocument(1L, intruder));
+        assertSame(quote, quoteService.getQuoteById(1L, "corretora@topseguros.com"));
+
+        verify(repository, never()).save(any(Quote.class));
+        verifyNoInteractions(rabbitTemplate);
+    }
+
+    @Test
+    void getQuoteById_ShouldDenyAccess_WhenQuoteHasNoOwnerEmail() {
+        Quote quote = new Quote();
+        when(repository.findById(1L)).thenReturn(Optional.of(quote));
+
+        assertThrows(UnauthorizedAccessException.class, () -> quoteService.getQuoteById(1L, null));
+        assertThrows(UnauthorizedAccessException.class, () -> quoteService.getQuoteById(1L, "corretora@topseguros.com"));
     }
 }

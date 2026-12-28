@@ -3,6 +3,9 @@ package com.ruanpablo2.fleet_notification_service.services;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -44,7 +47,9 @@ public class EmailService {
 
             String documentServiceUrl = "http://fleet-document-service:8084/api/v1/documents/quotes/" + quoteId + "/download";
 
-            byte[] pdfBytes = restTemplate.getForObject(documentServiceUrl, byte[].class);
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-Broker-Email", to);
+            byte[] pdfBytes = restTemplate.exchange(documentServiceUrl, HttpMethod.GET, new HttpEntity<>(headers), byte[].class).getBody();
 
             if (pdfBytes != null) {
                 ByteArrayResource pdfAttachment = new ByteArrayResource(pdfBytes);
