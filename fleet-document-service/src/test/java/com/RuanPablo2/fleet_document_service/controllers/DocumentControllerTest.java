@@ -53,6 +53,12 @@ class DocumentControllerTest {
     }
 
     @Test
+    void download_ShouldReturn404_WhenProposalDoesNotExist() throws Exception {
+        mockMvc.perform(get("/api/v1/documents/quotes/99/download").header("X-Broker-Email", "dono@example.com"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void download_ShouldReturn400_WithoutIdentity() throws Exception {
         mockMvc.perform(get("/api/v1/documents/quotes/1/download"))
                 .andExpect(status().isBadRequest());

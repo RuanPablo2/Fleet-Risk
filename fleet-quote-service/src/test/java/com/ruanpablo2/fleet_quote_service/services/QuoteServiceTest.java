@@ -6,6 +6,8 @@ import com.ruanpablo2.fleet_common.dtos.QuoteVehicleRequest;
 import com.ruanpablo2.fleet_common.dtos.VehicleCoverageRequest;
 import com.ruanpablo2.fleet_common.enums.CoverageType;
 import com.ruanpablo2.fleet_common.exceptions.BusinessRuleException;
+import com.ruanpablo2.fleet_common.exceptions.IntegrationException;
+import com.ruanpablo2.fleet_common.exceptions.ResourceNotFoundException;
 import com.ruanpablo2.fleet_common.exceptions.UnauthorizedAccessException;
 import com.ruanpablo2.fleet_quote_service.clients.VehicleClient;
 import com.ruanpablo2.fleet_quote_service.dtos.VehicleFipeResponseDTO;
@@ -21,6 +23,8 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -213,6 +217,52 @@ class QuoteServiceTest {
 
         verify(repository, never()).save(any(Quote.class));
         verifyNoInteractions(rabbitTemplate);
+    }
+
+    @Test
+    void createInitialQuote_ShouldThrowNotFound_WhenVehicleDoesNotExistInFipe() {
+        when(vehicleClient.getVehicleDetails(anyString(), anyString())).thenThrow(
+                HttpClientErrorException.create(HttpStatus.NOT_FOUND, "Not Found", null, null, null));
+
+        assertThrows(ResourceNotFoundException.class, () -> quoteService.createInitialQuote(
+                requestWith(new VehicleCoverageRequest(CoverageType.CASCO, new BigDecimal("100"), null)),
+                "Corretora", "corretora@topseguros.com"));
+        verify(repository, never()).save(any(Quote.class));
+    }
+
+    @Test
+    void calculateQuote_ShouldNotSendCascoToPricing_WhenFipeIsDown() {
+        prepareOwnedQuoteWithFipeDown();
+
+        assertThrows(IntegrationException.class, () -> quoteService.calculateQuote(1L,
+                requestWith(new VehicleCoverageRequest(CoverageType.CASCO, new BigDecimal("100"), null)),
+                "corretora@topseguros.com"));
+        verifyNoInteractions(rabbitTemplate);
+    }
+
+    @Test
+    void calculateQuote_ShouldProceedWithoutCasco_WhenFipeIsDown() {
+        prepareOwnedQuoteWithFipeDown();
+
+        quoteService.calculateQuote(1L,
+                requestWith(new VehicleCoverageRequest(CoverageType.RCF_DM, null, new BigDecimal("50000"))),
+                "corretora@topseguros.com");
+        verify(rabbitTemplate).convertAndSend(eq("fleet.quote.events"), eq("quote.created.key"), any(Object.class));
+    }
+
+    private void prepareOwnedQuoteWithFipeDown() {
+        Quote quote = new Quote();
+        quote.setId(1L);
+        quote.setBrokerEmail("corretora@topseguros.com");
+        when(repository.findById(1L)).thenReturn(Optional.of(quote));
+        when(repository.save(any(Quote.class))).thenReturn(quote);
+        when(vehicleClient.getVehicleDetails(anyString(), anyString())).thenThrow(new RuntimeException("offline"));
+        quote.setStatus(QuoteStatus.PENDING);
+    }
+
+    private QuoteRequest requestWith(VehicleCoverageRequest coverage) {
+        return new QuoteRequest("Viação Estrela", "32.508.514/0001-49", "Corretora",
+                List.of(new QuoteVehicleRequest("ABC-1234", "001004-9", "2020-1", List.of(coverage))));
     }
 
     @Test

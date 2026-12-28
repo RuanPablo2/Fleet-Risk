@@ -7,11 +7,11 @@ import com.ruanpablo2.fleet_common.dtos.QuoteVehicleCalculatedEventDTO;
 import com.ruanpablo2.fleet_common.dtos.QuoteVehicleEventDTO;
 import com.ruanpablo2.fleet_common.dtos.VehicleCoverageCalculatedEventDTO;
 import com.ruanpablo2.fleet_common.dtos.VehicleCoverageEventDTO;
+import com.ruanpablo2.fleet_common.enums.CoverageType;
 import com.ruanpablo2.fleet_common.exceptions.BusinessRuleException;
 import com.ruanpablo2.fleet_common.exceptions.IntegrationException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.HttpClientErrorException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -44,27 +44,8 @@ public class PricingService {
 
         for (QuoteVehicleEventDTO vehicle : event.vehicles()) {
 
-            BigDecimal realFipeValue = BigDecimal.ZERO;
-
-            try {
-                System.out.println("☁️ [REST-CLIENT] Fetching real price for FIPE: " + vehicle.fipeCode());
-                var fipeData = vehicleClient.getVehicleDetails(vehicle.fipeCode(), vehicle.yearId());
-
-                if (fipeData != null && fipeData.price() != null) {
-                    String cleanPrice = fipeData.price()
-                            .replace("R$", "")
-                            .replace(".", "")
-                            .replace(",", ".")
-                            .trim();
-                    realFipeValue = new BigDecimal(cleanPrice);
-                }
-            } catch (HttpClientErrorException.NotFound e) {
-                System.err.println("🚨 [WARNING] Car not found in FIPE (404): " + vehicle.fipeCode());
-                realFipeValue = BigDecimal.ZERO;
-            } catch (Exception e) {
-                System.err.println("🚨 [CRITICAL] Communication failure with Vehicle Service.");
-                throw new IntegrationException("Vehicle Service unavailable. RabbitMQ should requeue or DLQ this message.", "PRICING_502");
-            }
+            boolean hasCasco = vehicle.coverages().stream().anyMatch(c -> c.type() == CoverageType.CASCO);
+            BigDecimal realFipeValue = hasCasco ? fetchFipeValue(vehicle) : BigDecimal.ZERO;
 
             BigDecimal vehicleTotalPremium = BigDecimal.ZERO;
             List<VehicleCoverageCalculatedEventDTO> calculatedCoverages = new ArrayList<>();
@@ -128,6 +109,27 @@ public class PricingService {
                 responseEvent
         );
         System.out.println("📤 Published calculated prices back to RabbitMQ.");
+    }
+
+    private BigDecimal fetchFipeValue(QuoteVehicleEventDTO vehicle) {
+        BigDecimal fipeValue;
+        try {
+            System.out.println("☁️ [REST-CLIENT] Fetching real price for FIPE: " + vehicle.fipeCode());
+            String cleanPrice = vehicleClient.getVehicleDetails(vehicle.fipeCode(), vehicle.yearId()).price()
+                    .replace("R$", "")
+                    .replace(".", "")
+                    .replace(",", ".")
+                    .trim();
+            fipeValue = new BigDecimal(cleanPrice);
+        } catch (Exception e) {
+            System.err.println("🚨 [CRITICAL] Could not get the FIPE value from Vehicle Service: " + e.getMessage());
+            throw new IntegrationException("FIPE value unavailable for vehicle " + vehicle.fipeCode(), "PRICING_502");
+        }
+
+        if (fipeValue.signum() <= 0) {
+            throw new IntegrationException("FIPE value unavailable for vehicle " + vehicle.fipeCode(), "PRICING_502");
+        }
+        return fipeValue;
     }
 
     private int extractYear(String yearId) {

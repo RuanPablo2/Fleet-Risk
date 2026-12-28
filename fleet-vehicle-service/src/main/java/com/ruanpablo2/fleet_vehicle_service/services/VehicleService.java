@@ -116,7 +116,12 @@ public class VehicleService {
         }
 
         System.out.println("☁️ [CACHE MISS] Searching years in Parallelum API...");
-        List<VehicleYearDTO> years = fipeClient.getYearsByFipeCode(fipeCode);
+        List<VehicleYearDTO> years;
+        try {
+            years = fipeClient.getYearsByFipeCode(fipeCode);
+        } catch (Exception e) {
+            throw new IntegrationException("Failed to communicate with Parallelum FIPE API.", "FIPE_502");
+        }
 
         if (years == null || years.isEmpty()) {
             throw new ResourceNotFoundException("No years found for FIPE code: " + fipeCode, "YEAR_404");

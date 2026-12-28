@@ -3,6 +3,7 @@ package com.ruanpablo2.fleet_quote_service.services;
 import com.ruanpablo2.fleet_common.dtos.*;
 import com.ruanpablo2.fleet_common.enums.CoverageType;
 import com.ruanpablo2.fleet_common.exceptions.BusinessRuleException;
+import com.ruanpablo2.fleet_common.exceptions.IntegrationException;
 import com.ruanpablo2.fleet_common.exceptions.ResourceNotFoundException;
 import com.ruanpablo2.fleet_common.exceptions.UnauthorizedAccessException;
 import com.ruanpablo2.fleet_quote_service.clients.VehicleClient;
@@ -21,6 +22,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -143,6 +145,7 @@ public class QuoteService {
         updateQuote(id, request, loggedBrokerEmail);
 
         Quote quote = repository.findById(id).orElseThrow();
+        requireFipeValueForCasco(quote);
 
         List<QuoteVehicleEventDTO> vehicleEvents = quote.getVehicles().stream()
                 .map(v -> {
@@ -163,6 +166,17 @@ public class QuoteService {
 
         System.out.println("📤 [QUOTE SERVICE] Requesting calculation for Quote ID: " + id);
         rabbitTemplate.convertAndSend("fleet.quote.events", "quote.created.key", event);
+    }
+
+    private void requireFipeValueForCasco(Quote quote) {
+        for (QuoteVehicle vehicle : quote.getVehicles()) {
+            boolean hasCasco = vehicle.getCoverages().stream().anyMatch(c -> c.getType() == CoverageType.CASCO);
+            boolean hasFipeValue = vehicle.getFipeValue() != null && vehicle.getFipeValue().signum() > 0;
+
+            if (hasCasco && !hasFipeValue) {
+                throw new IntegrationException("FIPE value unavailable for vehicle " + vehicle.getFipeCode() + ". Try again later.", "FIPE_502");
+            }
+        }
     }
 
     @Transactional
@@ -309,6 +323,8 @@ public class QuoteService {
                     vehicle.setFipeValue(new BigDecimal(cleanPrice));
                 }
             }
+        } catch (HttpClientErrorException.NotFound e) {
+            throw new ResourceNotFoundException("Vehicle not found in FIPE database for code: " + vehicle.getFipeCode(), "VEHICLE_404");
         } catch (Exception e) {
             System.err.println("🚨 Error fetching FIPE data: " + e.getMessage());
             vehicle.setModelName("Vehicle (" + vehicle.getFipeCode() + ")");

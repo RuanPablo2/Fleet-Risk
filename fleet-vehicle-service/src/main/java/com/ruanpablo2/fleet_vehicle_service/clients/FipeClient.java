@@ -6,6 +6,7 @@ import com.ruanpablo2.fleet_vehicle_service.dtos.VehicleFipeResponse;
 import com.ruanpablo2.fleet_vehicle_service.dtos.VehicleYearDTO;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
@@ -27,8 +28,8 @@ public class FipeClient {
                     .uri("/cars/{fipeCode}/years/{yearId}", fipeCode, yearId)
                     .retrieve()
                     .body(VehicleFipeResponse.class);
-        } catch (Exception e) {
-            System.err.println("Error when consulting FIPE: " + e.getMessage());
+        } catch (HttpClientErrorException.NotFound e) {
+            System.err.println("Vehicle not found in FIPE: " + fipeCode);
             return null;
         }
     }
@@ -53,8 +54,8 @@ public class FipeClient {
                     .uri("/cars/{fipeCode}/years", fipeCode)
                     .retrieve()
                     .body(new ParameterizedTypeReference<List<VehicleYearDTO>>() {});
-        } catch (Exception e) {
-            System.err.println("Error when consulting FIPE years: " + e.getMessage());
+        } catch (HttpClientErrorException.NotFound e) {
+            System.err.println("Years not found in FIPE: " + fipeCode);
             return null;
         }
     }

@@ -123,14 +123,14 @@ O sistema utiliza Padrão de Coreografia para operações pesadas e processos de
 
 O sistema implementa o padrão `@RestControllerAdvice` na biblioteca compartilhada `fleet-common`, padronizando todas as respostas de erro JSON e evitando o vazamento de stack traces para o Front-end.
 
-| Código Interno            | HTTP Status                | Descrição comum                                                          |
-| ------------------------- | -------------------------- | ------------------------------------------------------------------------ |
-| `VALIDATION_ERROR`        | `400 Bad Request`          | Falha no Bean Validation (ex: campos obrigatórios ou CNPJ inválido).     |
-| `UNAUTHORIZED_ACCESS`     | `401 Unauthorized`         | Credenciais incorretas no login ou token JWT expirado/inválido.          |
-| `FORBIDDEN_ACCESS`        | `403 Forbidden`            | Violação de Tenant Isolation (tentativa de acessar cotação de terceiros).|
-| `RESOURCE_NOT_FOUND`      | `404 Not Found`            | ID da Cotação inexistente ou veículo não localizado na base FIPE.        |
-| `BUSINESS_RULE_VIOLATION` | `422 Unprocessable Entity` | Violação de regra (ex: tentativa de aprovar uma cotação em rascunho).    |
-| `INTEGRATION_ERROR`       | `502 Bad Gateway`          | Falha de comunicação síncrona com API paralela (ex: Tabela FIPE offline).|
+| HTTP Status                | Códigos internos                                     | Descrição comum                                                           |
+| -------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| `400 Bad Request`          | `VALIDATION_ERROR`                                   | Falha no Bean Validation ou JSON malformado (ex: CNPJ inválido).          |
+| `401 Unauthorized`         | `AUTH_401`                                           | Credenciais incorretas no login. Token ausente ou inválido é barrado no Gateway. |
+| `403 Forbidden`            | `QUOTE_403`, `DOC_403`                               | Violação de Tenant Isolation (tentativa de acessar dados de terceiros).   |
+| `404 Not Found`            | `QUOTE_404`, `DOC_404`, `VEHICLE_404`, `YEAR_404`    | Cotação ou proposta inexistente, ou veículo não localizado na base FIPE.  |
+| `422 Unprocessable Entity` | `QUOTE_422`, `AUTH_422`, `VEHICLE_422`               | Violação de regra (ex: tentativa de aprovar uma cotação em rascunho).     |
+| `502 Bad Gateway`          | `FIPE_502`                                           | Tabela FIPE offline. O cálculo com cobertura Casco é recusado sem o valor FIPE. |
 
 ---
 

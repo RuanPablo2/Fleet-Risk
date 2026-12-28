@@ -6,7 +6,7 @@ import com.RuanPablo2.fleet_auth_service.models.User;
 import com.RuanPablo2.fleet_auth_service.repositories.UserRepository;
 import com.RuanPablo2.fleet_auth_service.security.JwtUtil;
 import com.ruanpablo2.fleet_common.exceptions.BusinessRuleException;
-import com.ruanpablo2.fleet_common.exceptions.UnauthorizedAccessException;
+import com.ruanpablo2.fleet_common.exceptions.InvalidCredentialsException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -64,7 +64,7 @@ public class AuthService {
             return jwtUtil.generateToken(user.getBrokerName(), user.getCnpj(), user.getEmail());
 
         } catch (BadCredentialsException e) {
-            throw new UnauthorizedAccessException("Invalid e-mail or password.", "AUTH_401");
+            throw new InvalidCredentialsException("Invalid e-mail or password.", "AUTH_401");
         }
     }
 }
