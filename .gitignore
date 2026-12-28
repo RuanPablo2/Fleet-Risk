@@ -34,3 +34,5 @@ build/
 
 ### ENVIROMENT ###
 .env
+
+.m2/
