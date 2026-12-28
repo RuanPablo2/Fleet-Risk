@@ -57,6 +57,10 @@
 		<module>fleet-quote-service</module>
 		<module>fleet-pricing-service</module>
 		<module>fleet-vehicle-service</module>
+		<module>fleet-auth-service</module>
+		<module>fleet-document-service</module>
+		<module>fleet-notification-service</module>
+		<module>fleet-gateway</module>
 	</modules>
 
 

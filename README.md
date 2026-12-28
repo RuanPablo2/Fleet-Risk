@@ -1,5 +1,7 @@
 # 🛡️ FleetRisk Microservices API
 
+[![CI/CD](https://github.com/RuanPablo2/Fleet-Risk/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/RuanPablo2/Fleet-Risk/actions/workflows/deploy.yml)
+
 ![Java](https://img.shields.io/badge/Java-21-blue?style=for-the-badge&logo=java)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.x-brightgreen?style=for-the-badge&logo=spring)
 ![RabbitMQ](https://img.shields.io/badge/RabbitMQ-Event_Driven-FF6600?style=for-the-badge&logo=rabbitmq)
@@ -34,7 +36,7 @@ O FleetRisk foi construído com foco total em **Nuvem (Cloud-Native)**. Isso sig
 
 - **Database-per-Service:** Máximo isolamento de dados. Cada microsserviço gerencia seu próprio banco de dados PostgreSQL.
 
-- **CI/CD:** Pipeline configurado via GitHub Actions para build dinâmico com Maven e deploy automatizado nos contêineres da Oracle Cloud.
+- **CI/CD:** Pipeline no GitHub Actions que executa os testes de todos os serviços e, somente se passarem, faz o build com Maven e o deploy automatizado nos contêineres da Oracle Cloud.
 
 ## 📐 Estrutura dos Microsserviços (Monorepo)
 
