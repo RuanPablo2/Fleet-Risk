@@ -1,188 +1,243 @@
-# 🛡️ FleetRisk Microservices API
+# 🛡️ FleetRisk
 
 [![CI/CD](https://github.com/RuanPablo2/Fleet-Risk/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/RuanPablo2/Fleet-Risk/actions/workflows/deploy.yml)
+![Java](https://img.shields.io/badge/Java-21-blue?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4-brightgreen?logo=springboot)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3-FF6600?logo=rabbitmq)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql)
+![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)
 
-![Java](https://img.shields.io/badge/Java-21-blue?style=for-the-badge&logo=java)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.x-brightgreen?style=for-the-badge&logo=spring)
-![RabbitMQ](https://img.shields.io/badge/RabbitMQ-Event_Driven-FF6600?style=for-the-badge&logo=rabbitmq)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql)
-![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker)
-![JWT](https://img.shields.io/badge/Security-JWT_Auth-black?style=for-the-badge&logo=jsonwebtokens)
-![Oracle Cloud](https://img.shields.io/badge/Cloud-Oracle_OCI-F80000?style=for-the-badge&logo=oracle)
+Sistema de cotação de seguros para frotas comerciais. O corretor monta a frota, escolhe as coberturas de cada veículo, recebe o prêmio calculado em tempo real e gera a proposta em PDF, enviada por e-mail.
 
-Sistema avançado de cotação de seguros para frotas comerciais construído sob uma **Arquitetura de Microsserviços**. O projeto simula o ambiente central de uma seguradora, utilizando mensageria assíncrona para cálculos atuariais, roteamento seguro via API Gateway, cache de dados da Tabela FIPE e geração de propostas em PDF de forma automatizada.
+Por trás disso há **7 microsserviços Spring Boot** que se comunicam por eventos no RabbitMQ, atrás de um API Gateway, rodando em uma instância ARM da Oracle Cloud.
 
-## 🚀 Acesse o projeto em produção
+## 🚀 Teste agora
 
-- **Aplicação Front-end:** [https://fleetrisk.vercel.app](https://fleetrisk.vercel.app)
+| | |
+| --- | --- |
+| **Aplicação** | https://fleetrisk.vercel.app |
+| **Swagger** | https://fleetrisk-ruanpablo2.duckdns.org/swagger-ui/index.html |
+| **Código do front-end** | [fleet-risk-web](https://github.com/RuanPablo2/fleet-risk-web) (Angular 19) |
 
-- **Documentação da API (Swagger):** https://fleetrisk-ruanpablo2.duckdns.org/swagger-ui/index.html
+**Conta de demonstração:** `demo@fleetrisk.com` / `demo@1234`
 
-## 🔥 Highlights Técnicos (diferenciais do projeto)
+Pode criar, calcular e aprovar cotações à vontade: um job restaura os dados da conta todos os dias, à meia-noite e ao meio-dia. Para testar uma conta própria, basta se cadastrar.
 
-- **Ambiente de Demonstração Auto-Gerenciável:** Implementação de um Cron Job nativo no Spring Boot que roda a cada 12 horas, limpando dados de teste de usuários e restaurando automaticamente uma "vitrine" de cotações perfeitas no banco de dados para avaliação de recrutadores, sem consumir APIs externas.
+## 📐 Arquitetura
 
-- **Modelagem de Risco detalhado e Inclusão em Lote:** Suporte a múltiplas coberturas independentes por veículo (Casco, RCF-DM, RCF-DC, RCF-DMO, APP) com fluxos otimizados para adição de frota em lote e recuperação de dados para edições unitárias.
+```mermaid
+flowchart LR
+    web["Front-end Angular<br/>Vercel"] -->|HTTPS e WebSocket| proxy["Nginx Proxy Manager"]
+    proxy --> gateway["fleet-gateway<br/>JWT e roteamento"]
 
-- **Comunicação Real-Time Resiliente:** Uso de WebSockets integrados com **SockJS** para garantir o bypass em regras estritas de proxies reversos (Nginx) e API Gateways, permitindo a atualização do prêmio atuarial na tela do frontend em tempo real, sem falhas de handshake ou CORS.
+    subgraph servicos["Microsserviços"]
+        auth["fleet-auth-service"]
+        quote["fleet-quote-service"]
+        vehicle["fleet-vehicle-service"]
+        pricing["fleet-pricing-service"]
+        document["fleet-document-service"]
+        notification["fleet-notification-service"]
+    end
 
-## ☁️ Arquitetura de Nuvem e DevOps
+    gateway --> auth
+    gateway --> quote
+    gateway --> vehicle
+    gateway --> document
 
-O FleetRisk foi construído com foco total em **Nuvem (Cloud-Native)**. Isso significa que o código é 100% independente da máquina física, permitindo que o sistema seja implantado em qualquer provedor de nuvem de forma rápida, segura e com alta disponibilidade.
-- **Infraestrutura em Nuvem:** Implantado em instância **Ampere A1 (ARM64)** na **Oracle Cloud Infrastructure (OCI)** com IP dinâmico gerenciado via **DuckDNS**.
+    quote -->|REST| vehicle
+    pricing -->|REST| vehicle
+    notification -->|REST: busca o PDF| document
 
-- **Orquestração de Contêineres:** Todo o ecossistema (Bancos de dados, Cache, Broker e Microsserviços) é provisionado pelo Docker Compose utilizando redes internas (Bridge Network).
+    quote <-->|eventos| rabbit(["RabbitMQ"])
+    pricing <-->|eventos| rabbit
+    document <-->|eventos| rabbit
+    rabbit -->|eventos| notification
 
-- **Database-per-Service:** Máximo isolamento de dados. Cada microsserviço gerencia seu próprio banco de dados PostgreSQL.
+    auth --> pg[("PostgreSQL<br/>um banco por serviço")]
+    quote --> pg
+    vehicle --> pg
+    vehicle --> redis[("Redis")]
+    vehicle --> fipe["API da Tabela FIPE"]
+    quote --> gemini["API do Gemini"]
+    notification --> smtp["SMTP"]
+```
 
-- **CI/CD:** Pipeline no GitHub Actions que executa os testes de todos os serviços e, somente se passarem, faz o build com Maven e o deploy automatizado nos contêineres da Oracle Cloud.
+| Módulo | Responsabilidade |
+| --- | --- |
+| `fleet-gateway` | Ponto de entrada: valida o JWT, roteia as chamadas e agrega o Swagger |
+| `fleet-auth-service` | Cadastro e login de corretores, com BCrypt e emissão do JWT |
+| `fleet-quote-service` | Ciclo de vida das cotações, isolamento entre corretores, WebSocket e mensagem com IA |
+| `fleet-vehicle-service` | Catálogo local de veículos e consulta à FIPE com cache no Redis |
+| `fleet-pricing-service` | Motor de cálculo, sem estado e acionado por eventos |
+| `fleet-document-service` | Geração da proposta em PDF (Thymeleaf e OpenPDF) |
+| `fleet-notification-service` | Envio da proposta por e-mail |
+| `fleet-common` | Biblioteca com DTOs, exceções e tratamento de erros compartilhados |
 
-## 📐 Estrutura dos Microsserviços (Monorepo)
+### Da cotação ao PDF
 
-O ecossistema é dividido em contextos delimitados (Domain-Driven Design), isolando as responsabilidades de negócio.
+```mermaid
+sequenceDiagram
+    actor C as Corretor
+    participant Q as quote-service
+    participant R as RabbitMQ
+    participant P as pricing-service
+    participant D as document-service
+    participant N as notification-service
 
-```text
-📦 fleet-risk-backend
- ┣ 📂 fleet-common               # Biblioteca compartilhada: DTOs, Enums, Global Exceptions
- ┣ 📂 fleet-gateway              # Ponto de entrada (Porta 8080). Validação JWT, Swagger UI e Roteamento
- ┣ 📂 fleet-auth-service         # Gestão de identidade, Corretores, BCrypt e geração de JWT
- ┣ 📂 fleet-quote-service        # Core comercial: Rascunhos, apólices, persistência e Tenant Isolation
- ┣ 📂 fleet-vehicle-service      # Anti-Corruption Layer p/ FIPE, Cache Redis e Sincronização
- ┣ 📂 fleet-pricing-service      # Motor de cálculo atuarial stateless (Coreografia via RabbitMQ)
- ┣ 📂 fleet-document-service     # Engine de PDF (OpenPDF + Thymeleaf) para renderização de propostas
- ┗ 📂 fleet-notification-service # Disparo de e-mails assíncronos (Spring Mail + SMTP) com anexos
- ```
+    C->>Q: POST /quotes/{id}/calculate
+    Q-->>C: 202 Accepted
+    Q->>R: quote.created.key
+    R->>P: calcula o prêmio de cada cobertura
+    P->>R: quote.calculated.key
+    R->>Q: grava os prêmios
+    Q-->>C: WebSocket: CALCULATED
 
- ## 🛠 Tecnologias e Boas Práticas
+    C->>Q: PATCH /quotes/{id}/approve
+    Q->>R: quote.approved.key
+    R->>D: gera o PDF
+    D->>R: document.generated.key
+    R->>N: prepara o e-mail
+    N->>D: busca o PDF por HTTP
+    N-->>C: e-mail com a proposta
+```
 
-- **Ecosistema Spring:** Spring Boot 4, Spring WebMVC, Spring Data JPA, Spring Security, Spring Cloud Gateway MVC.
-- **Mensageria:** RabbitMQ com políticas de Retry e Dead Letter Queues (DLQ) para resiliência.
-- **Integração Síncrona:** RestClient para chamadas inter-serviços com tratamento de fallbacks.
-- **Cache:** Redis para armazenamento ultrarrápido de respostas da API FIPE.
-- **Documentação:** Springdoc OpenAPI (Swagger UI) centralizado via agregador no Gateway.
-- **Segurança:** Tenant Isolation (Corretores só acessam suas próprias apólices) garantido pelo e-mail único do corretor, extraído do JWT e injetado pelo Gateway no cabeçalho `X-Broker-Email`. Cabeçalhos de identidade enviados pelo cliente são descartados.
+## 🔥 Destaques técnicos
 
----
+- **Cálculo assíncrono com retorno em tempo real:** a API responde na hora, o cálculo segue por eventos e o resultado chega à tela por WebSocket (STOMP sobre SockJS).
+- **Isolamento entre corretores:** o dono de cada cotação é identificado pelo e-mail único extraído do JWT. O Gateway injeta a identidade no cabeçalho `X-Broker-Email` e descarta qualquer valor enviado pelo cliente.
+- **Falha da FIPE não vira preço errado:** sem o valor do veículo, o rascunho pode ser salvo, mas o cálculo com cobertura Casco é recusado com `502`.
+- **Mensagem comercial com IA:** o Gemini redige um texto de WhatsApp para o corretor enviar ao cliente. Se a API falhar, o sistema devolve uma mensagem padrão.
+- **Demonstração que se restaura sozinha:** um job agendado recria a cada 12 horas uma cotação em cada etapa: rascunho, calculada e aprovada.
+- **Deploy condicionado aos testes:** o GitHub Actions só atualiza a produção se os testes de todos os serviços passarem.
 
-## 🔗 Documentação completa da API (Endpoints)
+### Como o prêmio é calculado
 
-Todas as requisições devem ser feitas apontando para o **API Gateway** (`http://localhost:8080`).
+As taxas são simplificadas, para fins de demonstração.
 
-A interface interativa do Swagger UI está disponível em `/swagger-ui.html`.
+| Cobertura | Regra |
+| --- | --- |
+| Casco | 3% do valor FIPE ajustado pelo percentual contratado |
+| RCF: danos materiais, corporais e morais | 0,5% do limite contratado, por cobertura |
+| APP: morte e invalidez | 0,2% do limite contratado, por cobertura |
+| Veículo anterior a 2020 | Acréscimo de R$ 500,00 |
 
-### 👤 Autenticação e Identidade (`/api/v1/auth`)
+Danos morais só podem ser contratados junto com danos materiais e corporais.
 
-| Método | Rota               | Descrição                                        | Permissão  |
-| ------ | ------------------ | ------------------------------------------------ | ---------- |
-| `POST` | `/register`        | Regista um novo corretor no sistema.             | 🌐 Público |
-| `POST` | `/login`           | Valida as credenciais e retorna o Token JWT.     | 🌐 Público |
+## 🔗 API
 
-### 🚗 Veículos e Tabela FIPE (`/api/v1/vehicles`)
+As rotas passam pelo Gateway e, exceto cadastro e login, exigem o cabeçalho `Authorization: Bearer <token>`. O contrato completo está no [Swagger](https://fleetrisk-ruanpablo2.duckdns.org/swagger-ui/index.html).
 
-| Método | Rota                               | Descrição                                                        | Permissão      |
-| ------ | ---------------------------------- | ---------------------------------------------------------------- | -------------- |
-| `GET`  | `/models/search?query=`            | Busca local de veículos sincronizados.                           | 🔒 Autenticado |
-| `GET`  | `/{fipeCode}/years/{yearId}`       | Retorna o valor atualizado da FIPE (com Cache no Redis).         | 🔒 Autenticado |
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `POST` | `/api/v1/auth/register` | Cadastra um corretor (pública) |
+| `POST` | `/api/v1/auth/login` | Autentica e devolve o JWT (pública) |
+| `GET` | `/api/v1/vehicles/models/search?query=` | Busca modelos no catálogo local |
+| `GET` | `/api/v1/vehicles/{fipeCode}/years` | Lista os anos disponíveis do modelo |
+| `GET` | `/api/v1/vehicles/{fipeCode}/years/{yearId}` | Consulta o valor na FIPE, com cache de 24 horas |
+| `GET` | `/api/v1/quotes` | Lista as cotações, com paginação, busca e filtro por status |
+| `GET` | `/api/v1/quotes/kpis` | Totais por status para o dashboard |
+| `POST` | `/api/v1/quotes` | Cria uma cotação em rascunho |
+| `GET` | `/api/v1/quotes/{id}` | Detalha a cotação, a frota e os prêmios |
+| `PUT` | `/api/v1/quotes/{id}` | Atualiza a cotação, que volta a ser rascunho |
+| `POST` | `/api/v1/quotes/{id}/calculate` | Salva as alterações e solicita o cálculo |
+| `PATCH` | `/api/v1/quotes/{id}/approve` | Aprova a cotação calculada e dispara o PDF |
+| `POST` | `/api/v1/quotes/{id}/resend-document` | Gera e envia a proposta novamente |
+| `POST` | `/api/v1/quotes/{id}/broker-message` | Gera a mensagem de WhatsApp com IA |
+| `GET` | `/api/v1/documents/quotes/{id}/download` | Baixa a proposta em PDF |
 
-### 📝 Gestão de Cotações (`/api/v1/quotes`)
-*Nota: Rotas protegidas contam com Isolamento de Inquilino (Tenant Isolation) validado via Headers no Gateway.*
+### Erros
 
-| Método  | Rota                         | Descrição                                                                 | Permissão      |
-| ------- | ---------------------------- | ------------------------------------------------------------------------- | -------------- |
-| `POST`  | `/`                          | Cria a cotação como Rascunho (`PENDING`) e congela os dados da FIPE base. | 🔒 Autenticado |
-| `GET`   | `/{id}`                      | Retorna o status, dados da frota e os prêmios calculados da cotação.      | 🔒 Autenticado |
-| `PUT`   | `/{id}`                      | Atualiza a frota de um rascunho (Não aciona o motor atuarial).            | 🔒 Autenticado |
-| `POST`  | `/{id}/calculate`            | Salva as alterações e envia para o motor de cálculo atuarial (RabbitMQ).  | 🔒 Autenticado |
-| `PATCH` | `/{id}/approve`              | Aceita a cotação calculada e dispara a geração do PDF da apólice.         | 🔒 Autenticado |
-| `POST`  | `/{id}/resend-document`      | Solicita o reenvio assíncrono do e-mail contendo a proposta comercial.    | 🔒 Autenticado |
+As respostas de erro dos serviços seguem o formato `{ "code", "message", "timestamp" }`.
 
-### 📄 Documentos (`/api/v1/documents`)
+| Status | Códigos | Quando acontece |
+| --- | --- | --- |
+| `400` | `VALIDATION_ERROR` | Campo inválido ou JSON malformado |
+| `401` | `AUTH_401` | Credenciais incorretas. Token ausente ou inválido é barrado pelo Gateway |
+| `403` | `QUOTE_403`, `DOC_403` | Tentativa de acessar dados de outro corretor |
+| `404` | `QUOTE_404`, `DOC_404`, `VEHICLE_404`, `YEAR_404` | Cotação, proposta ou veículo não encontrado |
+| `422` | `QUOTE_422`, `AUTH_422`, `VEHICLE_422` | Regra de negócio violada, como aprovar um rascunho |
+| `502` | `FIPE_502` | Tabela FIPE indisponível |
 
-| Método | Rota                           | Descrição                                                              | Permissão      |
-| ------ | ------------------------------ | ---------------------------------------------------------------------- | -------------- |
-| `GET`  | `/quotes/{id}/download`        | Retorna o arquivo PDF físico da proposta gerada para download (Stream).| 🔒 Autenticado |
+## 📨 Eventos
 
----
+| Exchange | Routing key | Publica | Consome |
+| --- | --- | --- | --- |
+| `fleet.quote.events` | `quote.created.key` | quote | pricing |
+| `fleet.quote.events` | `quote.calculated.key` | pricing | quote |
+| `fleet.quote.events` | `quote.approved.key` | quote | document |
+| `fleet.document.events` | `document.generated.key` | document | notification |
 
-## 📨 Contratos de Mensageria (Event-Driven)
+O pricing-service tenta novamente, com espera crescente, quando o cálculo falha.
 
-O sistema utiliza Padrão de Coreografia para operações pesadas e processos de negócio distribuídos:
+## ☁️ Infraestrutura
 
-**Exchange:** `fleet.quote.events`
-- `quote.created.key`: Disparado pelo Quote Service, consumido pelo Pricing Service para iniciar os cálculos.
+- **Oracle Cloud:** instância Ampere A1 (ARM64), com domínio no DuckDNS e HTTPS terminado no Nginx Proxy Manager.
+- **Docker Compose:** serviços, bancos, fila e cache em uma rede interna. Banco, cache e broker não são publicados na internet.
+- **Dados:** uma instância PostgreSQL com um banco separado para cada serviço que persiste dados.
+- **CI/CD:** cada push na `main` executa os testes no GitHub Actions e, se passarem, compila e atualiza os contêineres no servidor.
 
-- `quote.calculated.key`: Disparado pelo Pricing Service contendo os prêmios calculados para persistência no Quote.
+## 💻 Como rodar localmente
 
-- `quote.approved.key`: Disparado pelo Quote Service após aprovação comercial, consumido pelo Document Service para renderização de PDF.
-
-**Exchange:** `fleet.document.events`
-- `document.generated.key`: Disparado pelo Document Service, consumido pelo Notification Service com o caminho físico do arquivo para envio por e-mail.
-
----
-
-## 🛠 Tratamento Global de Exceções
-
-O sistema implementa o padrão `@RestControllerAdvice` na biblioteca compartilhada `fleet-common`, padronizando todas as respostas de erro JSON e evitando o vazamento de stack traces para o Front-end.
-
-| HTTP Status                | Códigos internos                                     | Descrição comum                                                           |
-| -------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
-| `400 Bad Request`          | `VALIDATION_ERROR`                                   | Falha no Bean Validation ou JSON malformado (ex: CNPJ inválido).          |
-| `401 Unauthorized`         | `AUTH_401`                                           | Credenciais incorretas no login. Token ausente ou inválido é barrado no Gateway. |
-| `403 Forbidden`            | `QUOTE_403`, `DOC_403`                               | Violação de Tenant Isolation (tentativa de acessar dados de terceiros).   |
-| `404 Not Found`            | `QUOTE_404`, `DOC_404`, `VEHICLE_404`, `YEAR_404`    | Cotação ou proposta inexistente, ou veículo não localizado na base FIPE.  |
-| `422 Unprocessable Entity` | `QUOTE_422`, `AUTH_422`, `VEHICLE_422`               | Violação de regra (ex: tentativa de aprovar uma cotação em rascunho).     |
-| `502 Bad Gateway`          | `FIPE_502`                                           | Tabela FIPE offline. O cálculo com cobertura Casco é recusado sem o valor FIPE. |
-
----
-
-## 🚀 Como Rodar o Projeto Localmente
-
-### Pré-requisitos
-
-- Docker e Docker Compose instalados.
-- JDK 21+ e Maven (para compilação local, se necessário).
-
-### Passos para Inicialização
+**Pré-requisitos:** JDK 21 e Docker com Docker Compose.
 
 **1. Clone o repositório**
 
-```env
-git clone [https://github.com/RuanPablo2/fleet-risk.git](https://github.com/RuanPablo2/fleet-risk.git)
-cd fleet-risk
+```bash
+git clone https://github.com/RuanPablo2/Fleet-Risk.git
+cd Fleet-Risk
 ```
 
-**2. Configuração de Variáveis (Ambiente)**
+**2. Crie um arquivo `.env` na raiz**
 
-Crie um arquivo .env na raiz do projeto com suas credenciais seguras:
-
-```bash
+```properties
 DB_USER=postgres
 DB_PASSWORD=sua_senha_db
 RABBIT_USER=admin
 RABBIT_PASSWORD=sua_senha_rabbit
 REDIS_PASSWORD=sua_senha_redis
-JWT_SECRET=sua_chave_secreta_longa_em_base64_aqui
+JWT_SECRET=uma_chave_aleatoria_com_pelo_menos_32_caracteres
+HIBERNATE_DDL_AUTO=update
 MAIL_USERNAME=seu_email@gmail.com
 MAIL_PASSWORD=senha_de_app_do_google
-HIBERNATE_DDL_AUTO=update
+GEMINI_API_KEY=sua_chave_do_gemini
 ```
 
-**3. Executar via Docker Compose**
+Sem credenciais válidas de e-mail ou do Gemini o sistema funciona, mas não envia a proposta e usa a mensagem comercial padrão.
 
-O projeto já contém scripts em postgres-init que criam os múltiplos bancos automaticamente no primeiro startup.
+`GATEWAY_BIND_IP` é opcional e define em qual IP da máquina o Gateway atende. O padrão é `127.0.0.1`.
+
+**3. Compile os serviços e suba os contêineres**
 
 ```bash
-# Para subir todo o ecossistema em background construindo as imagens:
+sh mvnw -Dmaven.test.skip=true package
 docker compose -f docker-compose.prod.yml up -d --build
 ```
-**URLs de Acesso Rápido**
-- **API Gateway (Centralizador):** `http://localhost:8080`
 
-- **Swagger UI (Documentação):** `http://localhost:8080/swagger-ui.html`
+No Windows, troque `sh mvnw` por `.\mvnw.cmd`. Os bancos são criados automaticamente, e o primeiro início demora mais porque importa o catálogo de veículos.
 
-- **RabbitMQ Management:** `http://localhost:15672 (Credenciais configuradas no .env)`
+| Serviço | Endereço |
+| --- | --- |
+| API Gateway | http://localhost:8080 |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| RabbitMQ Management | http://localhost:15672 |
+
+**Testes**
+
+```bash
+sh mvnw test
+```
+
+Não dependem de banco, fila nem credenciais.
+
+## 🗺️ Próximos passos
+
+- Dead Letter Queue para as mensagens que esgotarem as tentativas
+- Armazenamento persistente dos PDFs, hoje mantidos em memória e perdidos quando o serviço reinicia
+- Migrações de banco com Flyway
+- Métricas e rastreamento distribuído entre os serviços
+- Testes de integração com Testcontainers
 
 ## 👨‍💻 Autor
 
-Desenvolvido por Ruan Pablo (https://github.com/RuanPablo2). Feedbacks e contribuições são bem-vindos!
+Desenvolvido por [Ruan Pablo](https://github.com/RuanPablo2). Feedbacks e contribuições são bem-vindos!
