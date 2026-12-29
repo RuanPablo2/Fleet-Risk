@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.util.Locale;
+
 @Service
 public class BrokerMessageService {
 
@@ -23,10 +25,10 @@ public class BrokerMessageService {
     }
 
     public String generateWhatsAppMessage(Quote quote) {
-        String prompt = String.format(
+        String prompt = String.format(Locale.of("pt", "BR"),
                 "Atue como um assistente comercial de seguros. Crie uma mensagem curta, persuasiva e amigável para o corretor enviar via WhatsApp ao cliente final. " +
                         "A mensagem deve informar que a cotação da frota foi aprovada. " +
-                        "Dados: Cliente %s, Valor Total R$ %.2f, Validade da Proposta: 7 dias. " +
+                        "Dados: Cliente %s, Valor Total R$ %,.2f, Validade da Proposta: 7 dias. " +
                         "Não use formatações complexas, use emojis adequados para negócios.",
                 quote.getCustomerName(), quote.getTotalPremium()
         );

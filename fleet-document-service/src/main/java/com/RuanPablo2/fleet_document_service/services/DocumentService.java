@@ -16,6 +16,7 @@ import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +25,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class DocumentService {
+
+    private static final Locale PT_BR = Locale.of("pt", "BR");
+    private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
+    private static final DateTimeFormatter ISSUE_DATE = DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy", PT_BR);
 
     private final TemplateEngine templateEngine;
     private final RabbitTemplate rabbitTemplate;
@@ -41,13 +46,15 @@ public class DocumentService {
         System.out.println("⚙️ [DOCUMENT] Starting PDF generation for quotation: " + event.quoteId());
 
         try {
-            NumberFormat currencyFormatter = NumberFormat.getInstance(new Locale("pt", "BR"));
+            NumberFormat currencyFormatter = NumberFormat.getInstance(PT_BR);
             currencyFormatter.setMinimumFractionDigits(2);
             currencyFormatter.setMaximumFractionDigits(2);
+            NumberFormat percentageFormatter = NumberFormat.getInstance(PT_BR);
+            percentageFormatter.setMaximumFractionDigits(2);
 
             Context context = new Context();
             context.setVariable("quoteId", String.format("2026-%05d", event.quoteId()));
-            context.setVariable("date", LocalDate.now().format(DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy")));
+            context.setVariable("date", formatIssueDate(LocalDate.now(BRASILIA)));
             context.setVariable("customerName", event.customerName());
             context.setVariable("customerCnpj", event.customerCnpj());
             context.setVariable("brokerName", event.brokerName());
@@ -75,7 +82,7 @@ public class DocumentService {
                     cMap.put("name", coverageName);
 
                     if (c.fipePercentage() != null && c.fipePercentage().compareTo(BigDecimal.ZERO) > 0) {
-                        cMap.put("limit", c.fipePercentage() + "% da FIPE");
+                        cMap.put("limit", percentageFormatter.format(c.fipePercentage()) + "% da FIPE");
                     } else if (c.limitAmount() != null) {
                         cMap.put("limit", "R$ " + currencyFormatter.format(c.limitAmount()));
                     } else {
@@ -119,6 +126,10 @@ public class DocumentService {
         } catch (Exception e) {
             throw new IllegalStateException("Error generating PDF for quote " + event.quoteId(), e);
         }
+    }
+
+    static String formatIssueDate(LocalDate date) {
+        return date.format(ISSUE_DATE);
     }
 
     public byte[] getProposalBytes(Long quoteId, String loggedBrokerEmail) {
