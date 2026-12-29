@@ -13,8 +13,13 @@ import org.springframework.web.client.RestTemplate;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+import java.time.Year;
+import java.time.ZoneId;
+
 @Service
 public class EmailService {
+
+    private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
 
     private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
@@ -37,6 +42,7 @@ public class EmailService {
             Context thymeleafContext = new Context();
             thymeleafContext.setVariable("customerName", customerName);
             thymeleafContext.setVariable("quoteId", quoteId);
+            thymeleafContext.setVariable("year", Year.now(BRASILIA).getValue());
 
             String htmlBody = templateEngine.process("email-proposal", thymeleafContext);
 
