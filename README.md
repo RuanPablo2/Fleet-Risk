@@ -24,6 +24,14 @@ Por trás disso há **7 microsserviços Spring Boot** que se comunicam por event
 
 Pode criar, calcular e aprovar cotações à vontade: um job restaura os dados da conta todos os dias, à meia-noite e ao meio-dia. Para testar uma conta própria, basta se cadastrar.
 
+## 🖼️ Telas
+
+| Dashboard | Busca de veículos na FIPE |
+| --- | --- |
+| ![Dashboard com os totais por status e a lista de cotações](docs/screenshots/dashboard.png) | ![Busca de modelos com autocomplete e escolha das coberturas](docs/screenshots/busca-de-veiculos.png) |
+| **Cotação aprovada** | **Proposta em PDF** |
+| ![Cotação aprovada com o prêmio de cada veículo e o total da frota](docs/screenshots/cotacao-aprovada.png) | ![Proposta em PDF com o resumo da frota e as coberturas](docs/screenshots/proposta-pdf.png) |
+
 ## 📐 Arquitetura
 
 ```mermaid
