@@ -52,9 +52,11 @@ public class DocumentService {
             NumberFormat percentageFormatter = NumberFormat.getInstance(PT_BR);
             percentageFormatter.setMaximumFractionDigits(2);
 
+            LocalDate issueDate = LocalDate.now(BRASILIA);
+
             Context context = new Context();
-            context.setVariable("quoteId", String.format("2026-%05d", event.quoteId()));
-            context.setVariable("date", formatIssueDate(LocalDate.now(BRASILIA)));
+            context.setVariable("quoteId", formatProposalNumber(event.quoteId(), issueDate));
+            context.setVariable("date", formatIssueDate(issueDate));
             context.setVariable("customerName", event.customerName());
             context.setVariable("customerCnpj", event.customerCnpj());
             context.setVariable("brokerName", event.brokerName());
@@ -126,6 +128,10 @@ public class DocumentService {
         } catch (Exception e) {
             throw new IllegalStateException("Error generating PDF for quote " + event.quoteId(), e);
         }
+    }
+
+    static String formatProposalNumber(Long quoteId, LocalDate issueDate) {
+        return String.format("%d-%05d", issueDate.getYear(), quoteId);
     }
 
     static String formatIssueDate(LocalDate date) {

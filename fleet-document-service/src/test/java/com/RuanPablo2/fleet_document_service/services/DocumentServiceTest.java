@@ -42,6 +42,12 @@ class DocumentServiceTest {
     }
 
     @Test
+    void formatProposalNumber_ShouldUseTheIssueYear() {
+        assertEquals("2026-01299", DocumentService.formatProposalNumber(1299L, LocalDate.of(2026, 12, 31)));
+        assertEquals("2027-01299", DocumentService.formatProposalNumber(1299L, LocalDate.of(2027, 1, 1)));
+    }
+
+    @Test
     void generatePdf_ShouldUseBrazilianNumbers() {
         TemplateEngine templateEngine = mock(TemplateEngine.class);
         ArgumentCaptor<IContext> context = ArgumentCaptor.forClass(IContext.class);
