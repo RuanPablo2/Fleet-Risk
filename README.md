@@ -27,41 +27,25 @@ Pode criar, calcular e aprovar cotações à vontade: um job restaura os dados d
 ## 📐 Arquitetura
 
 ```mermaid
-flowchart LR
-    web["Front-end Angular<br/>Vercel"] -->|HTTPS e WebSocket| proxy["Nginx Proxy Manager"]
-    proxy --> gateway["fleet-gateway<br/>JWT e roteamento"]
+flowchart TB
+    web["Front-end Angular"] -->|HTTPS e WebSocket| gateway["fleet-gateway<br/>JWT e roteamento"]
 
-    subgraph servicos["Microsserviços"]
-        auth["fleet-auth-service"]
-        quote["fleet-quote-service"]
-        vehicle["fleet-vehicle-service"]
-        pricing["fleet-pricing-service"]
-        document["fleet-document-service"]
-        notification["fleet-notification-service"]
-    end
-
-    gateway --> auth
-    gateway --> quote
-    gateway --> vehicle
-    gateway --> document
+    gateway --> auth["auth-service<br/>PostgreSQL"]
+    gateway --> quote["quote-service<br/>PostgreSQL"]
+    gateway --> vehicle["vehicle-service<br/>PostgreSQL e Redis"]
+    gateway --> document["document-service<br/>PDF"]
 
     quote -->|REST| vehicle
-    pricing -->|REST| vehicle
-    notification -->|REST: busca o PDF| document
+    vehicle --> fipe(["API da FIPE"])
+    quote --> gemini(["API do Gemini"])
 
-    quote <-->|eventos| rabbit(["RabbitMQ"])
-    pricing <-->|eventos| rabbit
-    document <-->|eventos| rabbit
-    rabbit -->|eventos| notification
-
-    auth --> pg[("PostgreSQL<br/>um banco por serviço")]
-    quote --> pg
-    vehicle --> pg
-    vehicle --> redis[("Redis")]
-    vehicle --> fipe["API da Tabela FIPE"]
-    quote --> gemini["API do Gemini"]
-    notification --> smtp["SMTP"]
+    quote <--> rabbit{{"RabbitMQ"}}
+    document <--> rabbit
+    rabbit <--> pricing["pricing-service<br/>cálculo do prêmio"]
+    rabbit --> notification["notification-service<br/>e-mail"]
 ```
+
+Para simplificar, o diagrama omite duas chamadas REST internas: o pricing-service consulta o valor FIPE no vehicle-service, e o notification-service busca o PDF no document-service.
 
 | Módulo | Responsabilidade |
 | --- | --- |
