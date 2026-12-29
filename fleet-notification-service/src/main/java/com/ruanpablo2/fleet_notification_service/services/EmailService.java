@@ -62,7 +62,7 @@ public class EmailService {
             System.out.println("📧 Commercial Proposal email sent successfully via Thymeleaf to: " + to);
 
         } catch (Exception e) {
-            System.err.println("🚨 Error sending email: " + e.getMessage());
+            throw new IllegalStateException("Error sending proposal email for quote " + quoteId, e);
         }
     }
 }

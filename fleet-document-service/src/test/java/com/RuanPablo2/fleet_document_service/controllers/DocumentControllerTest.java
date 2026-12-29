@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,6 +57,12 @@ class DocumentControllerTest {
     void download_ShouldReturn404_WhenProposalDoesNotExist() throws Exception {
         mockMvc.perform(get("/api/v1/documents/quotes/99/download").header("X-Broker-Email", "dono@example.com"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void generatePdf_ShouldPropagateFailures() {
+        assertThrows(IllegalStateException.class, () -> documentService.generatePdf(new QuoteApprovedEventDTO(
+                2L, "Cliente", null, null, "dono@example.com", null, null, List.of())));
     }
 
     @Test

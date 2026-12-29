@@ -117,8 +117,7 @@ public class DocumentService {
             System.out.println("📤 [DOCUMENT] Event sent to Notification Service.");
 
         } catch (Exception e) {
-            System.err.println("❌ [DOCUMENT] Error generating PDF: " + e.getMessage());
-            e.printStackTrace();
+            throw new IllegalStateException("Error generating PDF for quote " + event.quoteId(), e);
         }
     }
 

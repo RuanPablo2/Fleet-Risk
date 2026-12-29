@@ -152,7 +152,14 @@ As respostas de erro dos serviços seguem o formato `{ "code", "message", "times
 | `fleet.quote.events` | `quote.approved.key` | quote | document |
 | `fleet.document.events` | `document.generated.key` | document | notification |
 
-O pricing-service tenta novamente, com espera crescente, quando o cálculo falha.
+Quando o processamento falha, o consumidor tenta mais 3 vezes, com espera crescente. Se ainda assim falhar, a mensagem vai para a fila de erro do serviço, com o motivo registrado nos cabeçalhos, e não bloqueia as demais.
+
+| Serviço | Fila de erro |
+| --- | --- |
+| pricing | `quote.created.queue.dlq` |
+| quote | `quote.calculated.queue.dlq` |
+| document | `fleet.document.generate.queue.dlq` |
+| notification | `fleet.notification.email.queue.dlq` |
 
 ## ☁️ Infraestrutura
 
@@ -216,7 +223,7 @@ Não dependem de banco, fila nem credenciais.
 
 ## 🗺️ Próximos passos
 
-- Dead Letter Queue para as mensagens que esgotarem as tentativas
+- Reprocessamento das mensagens que caírem nas filas de erro
 - Armazenamento persistente dos PDFs, hoje mantidos em memória e perdidos quando o serviço reinicia
 - Migrações de banco com Flyway
 - Métricas e rastreamento distribuído entre os serviços

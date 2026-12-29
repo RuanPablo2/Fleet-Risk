@@ -11,6 +11,7 @@ import org.springframework.web.client.RestTemplate;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.IContext;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -42,5 +43,15 @@ class EmailServiceTest {
 
         server.verify();
         verify(mailSender).send(message);
+    }
+
+    @Test
+    void sendProposalEmail_ShouldPropagateFailures() {
+        JavaMailSender mailSender = mock(JavaMailSender.class);
+        when(mailSender.createMimeMessage()).thenThrow(new RuntimeException("smtp offline"));
+        EmailService emailService = new EmailService(mailSender, mock(TemplateEngine.class));
+
+        assertThrows(IllegalStateException.class,
+                () -> emailService.sendProposalEmail("dono@example.com", "Viação Estrela", 1L, "IN_MEMORY"));
     }
 }
